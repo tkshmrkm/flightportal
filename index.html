@@ -160,6 +160,17 @@
   body.hide-pc .group-empty { display: none; }
   .note { column-span: all; margin: 14px 0 0; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
   .note a { color: var(--accent); }
+  /* 時期のお知らせ。時期でないときは何も出さない */
+  .notices { display: grid; gap: 6px; margin: 10px 0 0; }
+  .notice {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+    background: var(--accent-soft); border: 1px solid var(--accent); border-left-width: 4px;
+    border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+  }
+  .notice-text { flex: 1 1 260px; }
+  .notice-left { font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .notice a { color: var(--accent); font-weight: 600; }
+  .notice-actions { display: flex; gap: 8px; align-items: center; }
   .theme-btn {
     background: var(--surface);
     color: var(--muted);
@@ -197,6 +208,8 @@
         <span><span class="tag secure">🔑 ログイン</span>許可したメールアドレスでログインした人だけが開ける</span></p>
     </div>
   </header>
+
+  <div class="notices" id="notices" aria-label="時期のお知らせ" hidden></div>
 
   <main>
     <section aria-labelledby="h-trip" data-group>
@@ -325,6 +338,65 @@
       apply();
     });
     apply();
+  })();
+  // 時期のお知らせ。日付だけで出し入れする（個人のデータは読まない。公開版にも出るので、誰にでも当てはまる期限だけを書く）
+  // 「済み」を押すと、その年はその端末で出さない。確かめるときは ?today=2027-02-20 のように日付を渡せる
+  (function () {
+    const box = document.getElementById('notices');
+    const pad = n => String(n).padStart(2, '0');
+    const W = '日月火水木金土';
+    let today = new Date();
+    const q = new URLSearchParams(location.search).get('today');
+    if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) today = new Date(q + 'T00:00:00');
+    today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const Y = today.getFullYear();
+    const md = d => (d.getMonth() + 1) + '/' + d.getDate() + '（' + W[d.getDay()] + '）';
+    // 期限が土日なら次の月曜へ（申告期限の決まり）
+    const nextWeekday = d => { const x = new Date(d); while (x.getDay() === 0 || x.getDay() === 6) x.setDate(x.getDate() + 1); return x; };
+    const days = d => Math.round((d - today) / 864e5);
+
+    const taxStart = new Date(Y, 1, 16), taxEnd = nextWeekday(new Date(Y, 2, 15));
+    const eTax = '<a href="https://www.keisan.nta.go.jp/kyoutu/ky/sm/top" target="_blank" rel="noopener noreferrer">確定申告書等作成コーナー（国税庁）</a>';
+    const NOTICES = [
+      { key: 'tax-' + Y, from: new Date(Y, 0, 15), to: new Date(Y, 1, 15),
+        html: '<b>確定申告（' + (Y - 1) + '年分）の準備</b>：源泉徴収票・年間取引報告書・寄附金受領証明書をそろえる。受付は ' + md(taxStart) + ' から。' + eTax,
+        left: () => '受付まであと' + days(taxStart) + '日' },
+      { key: 'tax-' + Y, from: taxStart, to: taxEnd,
+        html: '<b>確定申告（' + (Y - 1) + '年分）の受付中</b>：' + md(taxEnd) + ' まで。' + eTax,
+        left: () => days(taxEnd) === 0 ? '今日まで' : 'あと' + days(taxEnd) + '日' }
+    ];
+
+    const doneKey = k => 'flightportal-notice-done-' + k;
+    function isDone(k) { try { return localStorage.getItem(doneKey(k)) === '1'; } catch (e) { return false; } }
+    function render() {
+      box.innerHTML = '';
+      NOTICES.filter(n => today >= n.from && today <= n.to && !isDone(n.key)).forEach(n => {
+        const el = document.createElement('div');
+        el.className = 'notice';
+        el.setAttribute('role', 'status');
+        el.innerHTML = '<span class="notice-text">' + n.html + '</span>';
+        const act = document.createElement('span');
+        act.className = 'notice-actions';
+        const left = document.createElement('span');
+        left.className = 'notice-left';
+        left.textContent = n.left();
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'theme-btn';
+        btn.textContent = '済み';
+        btn.title = 'この端末では、今年はもう出さない';
+        btn.addEventListener('click', () => {
+          try { localStorage.setItem(doneKey(n.key), '1'); } catch (e) { /* 保存できなくても今は消す */ }
+          el.remove();
+          box.hidden = !box.children.length;
+        });
+        act.append(left, btn);
+        el.append(act);
+        box.append(el);
+      });
+      box.hidden = !box.children.length;
+    }
+    render();
   })();
   // テーマ切替(自動 → ライト → ダーク)。保存できない環境でも表示は切り替える
   (function () {
