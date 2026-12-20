@@ -92,11 +92,15 @@
     font-weight: 600;
     margin: 12px 0 5px;
   }
-  /* 4つのグループを広い画面では2列に並べ、スクロールせずに全体を見られるようにする */
-  main { display: grid; grid-template-columns: 1fr; column-gap: 20px; }
+  /* 広い画面ではグループを2列に流し込み、スクロールせずに全体を見られるようにする。
+     行で揃える grid だと、カードの少ないグループの下に隙間が空くので、段組みで上から詰める */
+  main { column-gap: 20px; }
   @media (min-width: 720px) {
-    main { grid-template-columns: 1fr 1fr; }
+    main { columns: 2; }
   }
+  /* グループを列の途中で割らない。列の頭で余白が消えて左右の高さがずれないよう、上の間隔は padding で取る */
+  main > section { break-inside: avoid; padding-top: 12px; }
+  main > section > h2 { margin-top: 0; }
   .grid {
     display: grid;
     grid-template-columns: 1fr;
@@ -154,7 +158,7 @@
   .tag.secure { background: var(--secure-soft); color: var(--secure); }
   body.hide-pc [data-scope~="pc"] { display: none; }
   body.hide-pc .group-empty { display: none; }
-  .note { grid-column: 1 / -1; margin: 14px 0 0; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+  .note { column-span: all; margin: 14px 0 0; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
   .note a { color: var(--accent); }
   .theme-btn {
     background: var(--surface);
